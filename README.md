@@ -249,6 +249,6 @@ vehicles/
 
 ## Render
 
-The Blueprint in `render.yaml` targets the `agent/market-intelligence-dashboard` branch. It defines a paid web service, PostgreSQL 18 and a daily 06:00 UTC snapshot job in Frankfurt. Review costs before approving it. Django uses Render's external hostname, a generated secret and the internal database URL. The web service applies migrations before release.
+The Blueprint in `render.yaml` targets the `agent/market-intelligence-dashboard` branch. It defines a free web service and free PostgreSQL 18 in Frankfurt, without a paid cron job. The web service sleeps after inactivity and the database expires after 30 days. Back up any cloud changes before expiration. Django uses Render's external hostname, a generated secret and the internal database URL. The web service applies migrations at startup.
 
 The Blueprint creates an empty database. Import existing data separately over a private connection or temporarily allow only the migration computer's IP. The local lead directory must be in the DirectoryLead table before transfer. Never publish the CSV, credentials or database dump. Verify the login page, protected pages, listing counts and invitations after import. The local and hosted databases do not synchronize.
