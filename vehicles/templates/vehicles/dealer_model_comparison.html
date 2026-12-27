@@ -4,7 +4,7 @@
 {% block content %}
 <h1>Cross-dealer model comparison</h1>
 <p class="meta">Compare matching vehicles from each dealer's latest complete snapshot. Thirty-day changes use completed historical snapshots. Apparent turnover is observed disappearances divided by matching opening stock; disappearance means no longer observed, not sold.</p>
-<form method="get" class="filters panel">
+<form method="get" class="filters panel compare-filters">
   <label>Make<input name="make" value="{{ filters.make }}" list="make-options" placeholder="Peugeot"><datalist id="make-options">{% for value in makes %}<option value="{{ value }}">{% endfor %}</datalist></label>
   <label>Model<input name="model" value="{{ filters.model }}" list="model-options" placeholder="3008"><datalist id="model-options">{% for value in models %}<option value="{{ value }}">{% endfor %}</datalist></label>
   <label>Dealers<select id="dealer-filter" name="dealer" multiple size="6"><option value=""{% if not filters.dealer_ids %} selected{% endif %}>All dealers</option>{% for option in dealers %}<option value="{{ option.pk }}"{% if option.pk in filters.dealer_ids %} selected{% endif %}>{{ option.name }}</option>{% endfor %}</select><small class="meta">Choose “All dealers,” or Ctrl-click to select multiple dealers.</small></label>

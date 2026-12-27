@@ -28,7 +28,11 @@ def navigation(request):
     if not request.user.is_authenticated or request.path.startswith(reverse("admin:index")):
         return {}
     sections = []
+    current = None
     for title, items in SECTIONS:
         links = [(reverse(route), label) for route, label in items]
-        sections.append((title, links, any(request.path == url for url, _ in links)))
-    return {"navigation_sections": sections}
+        matches = [url for url, _ in links if request.path.startswith(url)]
+        if matches:
+            current = (title, links, max(matches, key=len))
+        sections.append((title, links, bool(matches)))
+    return {"navigation_sections": sections, "current_section": current}

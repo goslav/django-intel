@@ -2,10 +2,8 @@
 {% block title %}Dealer intelligence{% endblock %}
 {% block content %}
 <h1>Dealer intelligence</h1>
-<p><a class="button" href="{% url 'dealers:fast_moving' %}">View fast-moving stock</a></p>
 <p class="meta">Daily inventory, pricing, advertisement age, and disappearance monitoring.</p>
-<p><a class="button" href="{% url 'dealers:activity' %}">View most active dealers</a></p>
-<div class="grid">
+<div class="grid dealer-grid">
 {% for dealer in dealers %}
 <article class="card">
   <h2><a href="{% url 'dealers:detail' dealer.pk %}">{{ dealer.name }}</a></h2>

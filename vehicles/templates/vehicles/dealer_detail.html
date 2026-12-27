@@ -3,11 +3,15 @@
 {% block title %}{{ dealer.name }} intelligence{% endblock %}
 {% block content %}
 <h1>{{ dealer.name }}</h1>
-{% if dealer.source == "polovniautomobili" %}
-<p><a class="button" href="{{ dealer.api_url }}" target="_blank" rel="noopener noreferrer">View on Polovni Automobili</a></p>
-{% endif %}
-<p><span class="status{% if dealer.inventory_type != 'new' %} active{% endif %}">{{ dealer.get_inventory_type_display }}</span>{% if dealer.is_qa %} <span class="status">QA</span>{% endif %}{% if dealer.inventory_type == 'new' %} <span class="meta">Excluded from the used-car dealer set.</span>{% endif %}</p>
-<p><a href="{% url 'dealers:snapshot_history' dealer.pk %}">Open persistent snapshot history</a></p>
+<div class="dealer-actions">
+    <span class="status{% if dealer.inventory_type != 'new' %} active{% endif %}">{{ dealer.get_inventory_type_display }}</span>
+    {% if dealer.is_qa %}<span class="status">QA</span>{% endif %}
+    {% if dealer.inventory_type == 'new' %}<span class="meta">Excluded from the used-car dealer set.</span>{% endif %}
+    <a href="{% url 'dealers:snapshot_history' dealer.pk %}">Snapshot history</a>
+    {% if dealer.source == "polovniautomobili" %}
+    <a href="{{ dealer.api_url }}" target="_blank" rel="noopener noreferrer">View on Polovni Automobili &nearr;</a>
+    {% endif %}
+</div>
 {% if latest %}
 <p class="meta">Latest complete snapshot: {{ latest.observed_at }}</p>
 <div class="stats">

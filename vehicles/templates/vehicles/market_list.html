@@ -6,7 +6,7 @@
 <h1>Marketplace listings</h1>
 <p class="meta">Enter a vehicle definition to find comparable active advertisements and their latest observed asking prices.</p>
 
-<form method="get" class="panel filters">
+<form method="get" class="panel filters market-filters">
     <label>Source<select name="source"><option value="">All</option>{% for value in choices.source %}{% if value %}<option value="{{ value }}" {% if request.GET.source == value %}selected{% endif %}>{{ value }}</option>{% endif %}{% endfor %}</select></label>
     <label>Brand<input type="search" name="make" list="brand-options" value="{{ request.GET.make }}" placeholder="All brands" autocomplete="off"><datalist id="brand-options">{% for value in choices.make %}<option value="{{ value }}">{% endfor %}</datalist></label>
     <label>Model<input type="text" name="model" list="model-options" value="{{ request.GET.model }}" placeholder="Any model"><datalist id="model-options">{% for value in choices.model %}<option value="{{ value }}">{% endfor %}</datalist></label>

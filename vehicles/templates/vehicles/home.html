@@ -15,10 +15,6 @@
     .overview-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.2rem; }
     .overview .card { background: #ffffffed; padding: 1.15rem; border-radius: 1.25rem; }
     .overview h2 { display: flex; align-items: center; gap: .7rem; font-size: 1.12rem; margin: 0 0 .65rem .35rem; }
-    .overview svg { width: 2.35rem; height: 2.35rem; padding: .48rem; background: #e9f2ff; color: #2365b6; border-radius: .8rem; }
-    .overview .card:nth-child(2) svg { background: #ddf5f1; color: #087369; }
-    .overview .card:nth-child(3) svg { background: #f1ebff; color: #7451b7; }
-    .overview .card:nth-child(4) svg { background: #fff1db; color: #9b5909; }
     .overview .card a { display: flex; justify-content: space-between; align-items: center; font-size: .95rem;
         padding: .73rem .8rem; color: #344b66; border-radius: .8rem; text-decoration: none; }
     .overview .card a::after { content: ""; width: .42rem; height: .42rem; transform: rotate(-45deg);
@@ -45,13 +41,7 @@
         {% for title, links, active in navigation_sections %}
         <section class="card">
             <h2>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    {% if title == "Market" %}<path d="M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5"/>
-                    {% elif title == "Dealers" %}<path d="M3 10l3-6h12l3 6v8H3zM3 10h18M6 14h2m8 0h2M5 18v2m14-2v2"/>
-                    {% elif title == "Leads" %}<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6"/>
-                    {% else %}<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/>
-                    {% endif %}
-                </svg>
+                {% include "vehicles/section_icon.html" %}
                 {{ title }}
             </h2>
             {% for url, label in links %}

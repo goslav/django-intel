@@ -1,18 +1,12 @@
 {% extends "vehicles/base.html" %}
-{% block title %}{% if reached_out %}Leads Reached out{% else %}Leads{% endif %} | Vehicle Market Intel{% endblock %}
+{% block title %}{% if reached_out %}Contacted leads{% else %}Leads{% endif %} | Vehicle Market Intel{% endblock %}
 {% block content %}
-<h1>{% if reached_out %}Leads Reached out{% else %}Leads{% endif %}</h1>
+<h1>{% if reached_out %}Contacted leads{% else %}Leads{% endif %}</h1>
 <p class="meta">{{ total }} dealers in the directory. Open a dealer’s storefront to view their offer.</p>
-<form method="get" class="panel" style="display:flex; gap:.8rem; align-items:end; flex-wrap:wrap; margin-bottom:1rem;">
-    <label style="flex:1; min-width:220px;">Search dealers or cities
+<form method="get" class="panel lead-filters">
+    <label>Search dealers or cities
         <input type="search" name="q" value="{{ query }}" placeholder="Dealer name or city">
     </label>
-    <fieldset style="border:1px solid #dce1e6; border-radius:.35rem;">
-        <legend>Number of ads: select any (none = all)</legend>
-        <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
-            {% for bracket in brackets %}<label style="display:flex; align-items:center; gap:.3rem;"><input type="checkbox" name="bracket" value="{{ bracket.key }}" {% if bracket.key in selected_brackets %}checked{% endif %}>{{ bracket.label }} ({{ bracket.count }})</label>{% endfor %}
-        </div>
-    </fieldset>
     <label>Sort by
         <select name="sort">{% for key, label in sort_options %}<option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </label>
@@ -20,27 +14,34 @@
     <button type="submit">Apply</button>
     <button type="submit" name="reshuffle" value="1">Shuffle again</button>
     <a href="{{ list_url }}" class="button">Clear</a>
+    <fieldset>
+        <legend>Ad count (optional)</legend>
+        <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+            {% for bracket in brackets %}<label style="display:flex; align-items:center; gap:.3rem;"><input type="checkbox" name="bracket" value="{{ bracket.key }}" {% if bracket.key in selected_brackets %}checked{% endif %}>{{ bracket.label }} ({{ bracket.count }})</label>{% endfor %}
+        </div>
+    </fieldset>
 </form>
-<a class="button" href="?{{ filter_query }}&amp;download=csv">Download CSV (all matching leads)</a>
+<div class="lead-results"><a class="button" href="?{{ filter_query }}&amp;download=csv">Download CSV (all matching leads)</a>
 <p>{{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }}{% if page_obj.paginator.count %} · Showing {{ page_obj.start_index }}–{{ page_obj.end_index }}{% endif %}</p>
-<div class="table-wrap panel">
+</div>
+<div class="table-wrap panel lead-table">
     <table>
         <thead><tr><th scope="col">Dealer</th><th scope="col">City</th><th scope="col">Storefront</th><th scope="col">Ads</th><th scope="col">Tracking</th><th scope="col">Action</th><th scope="col">Reached out on</th><th scope="col">Outreach</th></tr></thead>
         <tbody>
             {% for lead in page_obj %}
             <tr>
-                <td><a href="{{ lead.storefront_url }}" target="_blank" rel="noopener noreferrer">{{ lead.name }}</a></td>
-                <td>{{ lead.city }}</td>
-                <td><a href="{{ lead.storefront_url }}" target="_blank" rel="noopener noreferrer">{{ lead.external_id }} ↗</a></td>
-                <td>
+                <td data-label="Dealer"><a href="{{ lead.storefront_url }}" target="_blank" rel="noopener noreferrer">{{ lead.name }}</a></td>
+                <td data-label="City">{{ lead.city }}</td>
+                <td data-label="Storefront"><a href="{{ lead.storefront_url }}" target="_blank" rel="noopener noreferrer">{{ lead.external_id }} ↗</a></td>
+                <td data-label="Ads">
                     {% if lead.ad_count != None %}
                     <strong>{{ lead.ad_count }}</strong><br>
                     <small class="meta">{{ lead.ad_count_source }} · {{ lead.ad_count_date|date:"d M Y" }}</small>
                     {% elif lead.ad_count_error %}<span class="meta">Unavailable</span>
                     {% else %}<span class="meta">Not checked</span>{% endif %}
                 </td>
-                <td>{% if lead.dealer.is_active %}<span class="status active">Tracking</span>{% else %}<span class="status">Not tracking</span>{% endif %}</td>
-                <td>
+                <td data-label="Tracking">{% if lead.dealer.is_active %}<span class="status active">Tracking</span>{% else %}<span class="status">Not tracking</span>{% endif %}</td>
+                <td data-label="Action">
                     {% if lead.dealer.is_active %}
                     <a href="{% url 'dealers:detail' lead.dealer.pk %}">View dealer snapshots</a>
                     {% else %}
@@ -57,8 +58,10 @@
                     </form>
                     {% endif %}
                 </td>
-                <td class="contacted-date">{{ lead.outreach.contacted_on|date:"d M Y"|default:"?" }}</td>
-                <td>
+                <td data-label="Reached out on" class="contacted-date">{{ lead.outreach.contacted_on|date:"d M Y"|default:"Not contacted" }}</td>
+                <td data-label="Outreach">
+                    <details class="outreach">
+                    <summary>{% if lead.outreach.status == 'contacted' %}Reached out{% elif lead.outreach.status == 'disqualified' %}Disqualified{% else %}Yet to reach out{% endif %}</summary>
                     <form method="post" action="{% url 'update_outreach' %}" class="outreach-form" style="display:grid; gap:.5rem; min-width:190px;">
                         {% csrf_token %}
                         <input type="hidden" name="reached_out" value="{% if reached_out %}1{% else %}0{% endif %}">
@@ -84,6 +87,7 @@
                         <button type="submit">Save outreach and notes</button>
                         <small class="save-feedback" role="status" aria-live="polite"></small>
                     </form>
+                    </details>
                 </td>
             </tr>
             {% empty %}<tr><td colspan="8">No dealers match your search.</td></tr>{% endfor %}
@@ -130,7 +134,8 @@
                 });
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.message || 'Could not save. Please try again.');
-                form.closest('tr').querySelector('.contacted-date').textContent = result.contacted_on_display;
+                form.closest('tr').querySelector('.contacted-date').textContent = result.contacted_on ? result.contacted_on_display : 'Not contacted';
+                form.closest('details').querySelector('summary').textContent = status.selectedOptions[0].textContent;
                 feedback.textContent = result.message;
             } catch (error) {
                 feedback.textContent = error instanceof SyntaxError

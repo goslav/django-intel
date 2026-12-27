@@ -1,5 +1,19 @@
 {% extends "admin/base_site.html" %}
+{% block branding %}
+    <div id="site-name"><a href="{% url 'admin:index' %}">Vehicle Market Intel</a></div>
+{% endblock %}
 {% block extrastyle %}
     {{ block.super }}
     {% include "vehicles/background.html" %}
+    <style>
+        body { --header-bg: #122540; --header-branding-color: white; --breadcrumbs-bg: #155069; }
+        #header, .module h2, .module caption { background: linear-gradient(110deg, #142e52, #155069); }
+        #header { min-height: 44px; }
+        #content { border-radius: 1.2rem; }
+        .main > #content-start { padding: 1.4rem; }
+        .module, .submit-row, #changelist-filter { border-radius: .9rem; }
+        .module caption, .module h2 { border-radius: .9rem .9rem 0 0; }
+        body input:not([type=checkbox],[type=radio]), body select, body textarea, body .button { border-radius: .75rem; }
+        @media (max-width: 760px) { .main > #content-start { padding: .5rem; } }
+    </style>
 {% endblock %}
