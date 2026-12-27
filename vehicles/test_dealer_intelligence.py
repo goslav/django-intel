@@ -1,3 +1,4 @@
+from django.contrib.auth.models import User
 from decimal import Decimal
 from io import StringIO
 from unittest.mock import patch
@@ -18,6 +19,8 @@ from .services.dealer_intelligence import _next_dealer_page_url
 
 class DealerIntelligenceTests(TestCase):
     def setUp(self):
+        self.client.force_login(User.objects.create_user("reader"))
+
         self.dealer = Dealer.objects.create(name="Example Motors", source="dealer-api", external_id="dealer-1", api_url="https://example.test/inventory", price_bracket_size=5000)
 
     def record(self, external_id, price, **changes):
@@ -90,6 +93,27 @@ class DealerIntelligenceTests(TestCase):
         self.assertEqual(relisted.repeated_listing_of, original)
         self.assertEqual(relisted.repeat_detection_method, Listing.RepeatDetectionMethod.VIN)
         self.assertEqual(relisted.repeat_detected_at, second_time)
+
+    def test_same_capture_ad_id_replacement_is_recorded_as_relist(self):
+        first_time = parse_datetime("2026-07-11T10:00:00Z")
+        second_time = parse_datetime("2026-07-12T10:00:00Z")
+        vehicle = {
+            "title": "Peugeot 3008 Allure 1.5 HDI",
+            "make": "Peugeot", "model": "3008", "year": 2022, "mileage": 83463,
+        }
+        ingest_dealer_inventory(
+            self.dealer, [self.record("original", "22000", **vehicle)], observed_at=first_time,
+        )
+        snapshot = ingest_dealer_inventory(
+            self.dealer, [self.record("replacement", "22000", **vehicle)], observed_at=second_time,
+        )
+
+        original = Listing.objects.get(external_id="original")
+        replacement = Listing.objects.get(external_id="replacement")
+        self.assertEqual(replacement.repeated_listing_of, original)
+        self.assertEqual(replacement.repeat_detection_method, Listing.RepeatDetectionMethod.EXACT_CAPTURE)
+        self.assertEqual(snapshot.relisted_count, 1)
+        self.assertEqual(snapshot.disappeared_count, 0)
 
     def test_dashboard_uses_latest_snapshot(self):
         ingest_dealer_inventory(self.dealer, [self.record("a", "10000")], observed_at=parse_datetime("2026-07-11T10:00:00Z"))
@@ -301,6 +325,28 @@ class DealerIntelligenceTests(TestCase):
         self.assertEqual(response.context["total_disappearances"], 1)
         self.assertContains(response, "Most active dealers")
         self.assertContains(response, "Disappeared / possibly sold")
+
+    def test_activity_dashboard_excludes_same_capture_relisted_ads(self):
+        baseline = parse_datetime("2026-07-01T10:00:00Z")
+        latest = parse_datetime("2026-07-08T10:00:00Z")
+        vehicle = {
+            "title": "Peugeot 3008 Allure 1.5 HDI",
+            "make": "Peugeot", "model": "3008", "year": 2022, "mileage": 83463,
+        }
+        ingest_dealer_inventory(
+            self.dealer, [self.record("old-ad", "22000", **vehicle)], observed_at=baseline,
+        )
+        ingest_dealer_inventory(
+            self.dealer, [self.record("new-ad", "22000", **vehicle)], observed_at=latest,
+        )
+
+        response = self.client.get(reverse("dealers:activity"), {"period": 7})
+        row = response.context["rows"][0]
+
+        self.assertEqual(row["additions"], 0)
+        self.assertEqual(row["disappearances"], 0)
+        self.assertEqual(row["relisted"], 1)
+        self.assertEqual(row["total_activity"], 0)
 
     def test_snapshot_history_can_open_an_older_snapshot(self):
         first = ingest_dealer_inventory(self.dealer, [self.record("one", "10000")], observed_at=parse_datetime("2026-07-11T10:00:00Z"))
@@ -529,7 +575,7 @@ class SeedTrackedDealersCommandTests(TestCase):
         call_command("seed_tracked_dealers", stdout=StringIO())
         call_command("seed_tracked_dealers", stdout=StringIO())
 
-        self.assertEqual(Dealer.objects.filter(source="polovniautomobili").count(), 22)
+        self.assertEqual(Dealer.objects.filter(source="polovniautomobili").count(), 24)
         kia.refresh_from_db()
         self.assertEqual(kia.external_id, "Service-Maxx")
         self.assertEqual(kia.name, "KIA CENTAR BEOGRAD")
@@ -560,6 +606,11 @@ class SeedTrackedDealersCommandTests(TestCase):
         fiba_auto = Dealer.objects.get(external_id="fiba-auto")
         self.assertTrue(fiba_auto.is_active)
         self.assertEqual(fiba_auto.inventory_type, Dealer.InventoryType.USED)
+        volvo = Dealer.objects.get(external_id="volvo-centar-beograd")
+        self.assertEqual(volvo.name, "Volvo Centar Beograd")
+        self.assertEqual(volvo.api_url, "https://www.polovniautomobili.com/volvo-centar-beograd")
+        self.assertTrue(volvo.is_active)
+        self.assertEqual(volvo.inventory_type, Dealer.InventoryType.USED)
         nbg_autos = Dealer.objects.get(external_id="nbg-autos")
         self.assertTrue(nbg_autos.is_active)
         self.assertEqual(nbg_autos.inventory_type, Dealer.InventoryType.USED)
@@ -603,6 +654,8 @@ class CrossDealerModelComparisonTests(TestCase):
         return values
 
     def setUp(self):
+        self.client.force_login(User.objects.create_user("reader"))
+
         self.first = Dealer.objects.create(
             name="First Dealer", source="comparison", external_id="first",
             api_url="https://example.test/first",

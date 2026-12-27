@@ -1,10 +1,25 @@
-from datetime import date
+import uuid
+from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from urllib.parse import urlparse
+
+
+def invitation_expiry():
+    return timezone.now() + timedelta(days=7)
+
+
+class Invitation(models.Model):
+    label = models.CharField(max_length=100, help_text="A name to help you identify this link.")
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    expires_at = models.DateTimeField(default=invitation_expiry)
+    used_at = models.DateTimeField(null=True, editable=False)
+
+    def __str__(self):
+        return self.label
 
 
 class Vehicle(models.Model):
@@ -53,6 +68,7 @@ class Listing(models.Model):
 
     class RepeatDetectionMethod(models.TextChoices):
         VIN = "vin", "VIN match"
+        EXACT_CAPTURE = "exact_capture", "Exact same-capture vehicle match"
 
     source = models.CharField(max_length=50, db_index=True)
     external_id = models.CharField(max_length=255)
@@ -362,6 +378,26 @@ class SourceSearchMembership(models.Model):
         constraints = (models.UniqueConstraint(fields=("source_search", "listing"), name="unique_source_search_listing_membership"),)
 
 
+class LeadAdCount(models.Model):
+    external_id = models.CharField(max_length=255, unique=True)
+    count = models.PositiveIntegerField(null=True, blank=True)
+    checked_at = models.DateTimeField()
+    error = models.CharField(max_length=300, blank=True)
+
+
+class LeadOutreach(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Yet to reach out"
+        CONTACTED = "contacted", "Reached out"
+        DISQUALIFIED = "disqualified", "Disqualified"
+
+    external_id = models.CharField(max_length=255, unique=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    contacted_on = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class Dealer(models.Model):
     """A dealer whose complete inventory is collected from an API each day."""
 
@@ -411,6 +447,7 @@ class DealerInventorySnapshot(models.Model):
     dominant_price_bracket_count = models.PositiveIntegerField(default=0)
     average_active_days = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     disappeared_count = models.PositiveIntegerField(default=0)
+    relisted_count = models.PositiveIntegerField(default=0)
     error_summary = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     listings = models.ManyToManyField(Listing, through="DealerSnapshotListing", related_name="dealer_snapshots")
@@ -432,7 +469,7 @@ class DealerInventorySnapshot(models.Model):
                     "dealer_id", "observed_at", "status", "inventory_count", "median_price",
                     "dominant_price_bracket_low", "dominant_price_bracket_high",
                     "dominant_price_bracket_count", "average_active_days", "disappeared_count",
-                    "error_summary",
+                    "relisted_count", "error_summary",
                 )
                 if any(getattr(self, field) != getattr(persisted, field) for field in tracked):
                     raise ValidationError("Completed dealer snapshots are immutable.")

@@ -1,0 +1,9 @@
+{% extends "vehicles/base.html" %}
+{% block title %}Invitation required | Vehicle Market Intel{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:28rem;margin:8vh auto">
+    <h1>Invitation required</h1>
+    <p>Open an unused invitation link to register. If your link has expired, ask your administrator for a new one.</p>
+    <a href="{% url 'login' %}">Sign in</a>
+</section>
+{% endblock %}

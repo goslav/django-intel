@@ -9,18 +9,29 @@ from vehicles.sources.polovni_automobili.search_results import USER_AGENT
 
 
 class Command(BaseCommand):
-    help = "Fetch current Polovni dealer ads and backfill explicitly supplied VINs."
+    help = "Fetch Polovni ads and backfill explicitly supplied VINs."
 
     def add_arguments(self, parser):
         parser.add_argument("--limit", type=int, default=0)
         parser.add_argument("--retry-errors", action="store_true")
+        parser.add_argument(
+            "--all-listings",
+            action="store_true",
+            help="Include historical and disappeared ads, not only current dealer inventory.",
+        )
 
     def handle(self, *args, **options):
-        listing_ids = DealerListingMembership.objects.filter(
-            is_currently_present=True,
-            listing__source="polovniautomobili",
-        ).values_list("listing_id", flat=True).distinct()
-        listings = Listing.objects.filter(pk__in=listing_ids, vin_checked_at__isnull=True)
+        if options["all_listings"]:
+            listings = Listing.objects.filter(
+                source="polovniautomobili",
+                vin_checked_at__isnull=True,
+            )
+        else:
+            listing_ids = DealerListingMembership.objects.filter(
+                is_currently_present=True,
+                listing__source="polovniautomobili",
+            ).values_list("listing_id", flat=True).distinct()
+            listings = Listing.objects.filter(pk__in=listing_ids, vin_checked_at__isnull=True)
         if options["retry_errors"]:
             listings = listings.exclude(vin_lookup_error="")
         else:

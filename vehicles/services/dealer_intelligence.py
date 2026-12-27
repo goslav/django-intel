@@ -168,6 +168,16 @@ def _normalize(record):
         raise DealerAPIError(f"Vehicle {record.get('external_id', '?')} has invalid numeric data.") from exc
 
 
+def _vehicle_identity(values):
+    return (
+        values["title"].strip().casefold(),
+        values["make"].strip().casefold(),
+        values["model"].strip().casefold(),
+        values["year"],
+        values["mileage"],
+    )
+
+
 @transaction.atomic
 def ingest_dealer_inventory(dealer: Dealer, records: list[dict], *, observed_at=None):
     observed_at = observed_at or timezone.now()
@@ -178,9 +188,25 @@ def ingest_dealer_inventory(dealer: Dealer, records: list[dict], *, observed_at=
     if len(ids) != len(set(ids)):
         raise DealerAPIError("The API response contains duplicate external_id values.")
 
+    outgoing_memberships = list(dealer.listing_memberships.filter(
+        is_currently_present=True,
+    ).exclude(listing__external_id__in=ids).select_related("listing"))
+    outgoing_by_vin = {
+        membership.listing.vin: membership for membership in outgoing_memberships
+        if membership.listing.vin
+    }
+    outgoing_by_identity = {}
+    for membership in outgoing_memberships:
+        listing = membership.listing
+        key = _vehicle_identity({
+            "title": listing.title, "make": listing.make, "model": listing.model,
+            "year": listing.year, "mileage": listing.mileage,
+        })
+        outgoing_by_identity.setdefault(key, []).append(membership)
+
     snapshot = DealerInventorySnapshot.objects.create(dealer=dealer, observed_at=observed_at)
     import_run = ImportRun.objects.create(source=dealer.source, snapshot_at=observed_at, is_full_snapshot=False)
-    present_listing_ids, prices, ages = set(), [], []
+    present_listing_ids, matched_outgoing_ids, prices, ages = set(), set(), [], []
     for item in normalized:
         listing, created = Listing.objects.get_or_create(
             source=dealer.source, external_id=item["external_id"],
@@ -195,6 +221,17 @@ def ingest_dealer_inventory(dealer: Dealer, records: list[dict], *, observed_at=
                 listing.repeated_listing_of = original.repeated_listing_of or original
                 listing.repeat_detection_method = Listing.RepeatDetectionMethod.VIN
                 listing.repeat_detected_at = observed_at
+            outgoing = outgoing_by_vin.get(item["vin"])
+            if outgoing:
+                matched_outgoing_ids.add(outgoing.pk)
+        if created and not listing.repeated_listing_of_id:
+            candidates = outgoing_by_identity.get(_vehicle_identity(item), [])
+            outgoing = next((candidate for candidate in candidates if candidate.pk not in matched_outgoing_ids), None)
+            if outgoing:
+                listing.repeated_listing_of = outgoing.listing.repeated_listing_of or outgoing.listing
+                listing.repeat_detection_method = Listing.RepeatDetectionMethod.EXACT_CAPTURE
+                listing.repeat_detected_at = observed_at
+                matched_outgoing_ids.add(outgoing.pk)
         listing.last_seen_at, listing.status = observed_at, Listing.Status.ACTIVE
         listing.save()
         listing_snapshot, _ = ListingSnapshot.objects.update_or_create(
@@ -219,7 +256,8 @@ def ingest_dealer_inventory(dealer: Dealer, records: list[dict], *, observed_at=
         ages.append(max((timezone.localdate(observed_at) - start_date).days, 0))
 
     disappeared = dealer.listing_memberships.filter(is_currently_present=True).exclude(listing_id__in=present_listing_ids)
-    disappeared_count = disappeared.update(is_currently_present=False, disappeared_at=observed_at)
+    disappeared_count = disappeared.exclude(pk__in=matched_outgoing_ids).count()
+    disappeared.update(is_currently_present=False, disappeared_at=observed_at)
     bracket_size = Decimal(dealer.price_bracket_size)
     brackets = Counter((price // bracket_size) * bracket_size for price in prices)
     dominant_low = min((low for low, count in brackets.items() if count == max(brackets.values())), default=None)
@@ -230,6 +268,7 @@ def ingest_dealer_inventory(dealer: Dealer, records: list[dict], *, observed_at=
     snapshot.dominant_price_bracket_count = brackets.get(dominant_low, 0)
     snapshot.average_active_days = Decimal(sum(ages)) / Decimal(len(ages)) if ages else None
     snapshot.disappeared_count = disappeared_count
+    snapshot.relisted_count = len(matched_outgoing_ids)
     snapshot.status = DealerInventorySnapshot.Status.COMPLETED
     snapshot.save()
     import_run.processed_count = len(normalized)

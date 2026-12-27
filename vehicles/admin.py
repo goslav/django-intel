@@ -1,5 +1,25 @@
 from django.contrib import admin
-from .models import Dealer, DealerInventorySnapshot, DealerListingMembership, DealerSnapshotListing, ImportRun, Listing, ListingSnapshot, MarketProfile, SourceSearch, SourceSearchMembership, SourceSearchRun, SourceSearchRunListing, Vehicle
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import Invitation, Dealer, DealerInventorySnapshot, DealerListingMembership, DealerSnapshotListing, ImportRun, Listing, ListingSnapshot, MarketProfile, SourceSearch, SourceSearchMembership, SourceSearchRun, SourceSearchRunListing, Vehicle
+
+
+@admin.register(Invitation)
+class InvitationAdmin(admin.ModelAdmin):
+    ordering = ("-pk",)
+    readonly_fields = ("used_at",)
+
+    def get_list_display(self, request):
+        @admin.display(description="Registration link")
+        def registration_link(invitation):
+            if invitation.used_at:
+                return "Used"
+            if invitation.expires_at <= timezone.now():
+                return "Expired"
+            return request.build_absolute_uri(reverse("accept_invitation", args=[invitation.token]))
+
+        return ("label", registration_link, "expires_at", "used_at")
 
 
 @admin.register(Vehicle)

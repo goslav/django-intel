@@ -1,0 +1,38 @@
+{% extends "vehicles/base.html" %}
+{% block title %}Sign in | Vehicle Market Intel{% endblock %}
+{% block content %}
+<style>
+    .login { max-width: 25rem; margin: 8vh auto; padding: 2rem; box-shadow: 0 8px 28px #14213d0d; }
+    .login h1 { margin: 0 0 1.5rem; }
+    .login label { margin-bottom: 1.2rem; }
+    .login button { width: 100%; }
+    .login [role="alert"] { color: #a12727; }
+    .login p:last-child { font-size: .875rem; color: #526173; margin-bottom: 0; }
+</style>
+<section class="panel login">
+    <h1>{% block heading %}Sign in{% endblock %}</h1>
+    {% load socialaccount %}
+    {% get_providers as providers %}
+    <form method="post" action="{% url 'google_login' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.GET.next|default:'' }}">
+        <button style="background:white;color:#14213d;border:1px solid #aeb7c2" type="submit"
+                {% if not providers %}disabled aria-describedby="google-status"{% endif %}>Continue with Google</button>
+        {% if not providers %}
+        <p id="google-status">Google sign-in is unavailable until an administrator completes setup. You can use a username and password below.</p>
+        {% endif %}
+    </form>
+    <div style="text-align:center;margin:1rem">or</div>
+<form method="post">
+    {% csrf_token %}
+    {% block fields %}
+    {% if form.errors %}<p role="alert">Sign-in failed. Check your username and password.</p>{% endif %}
+    <label>Username {{ form.username }}</label>
+    <label>Password {{ form.password }}</label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Sign in</button>
+    <p>Registration is by invitation only. Ask your administrator for a link.</p>
+    {% endblock %}
+</form>
+</section>
+{% endblock %}

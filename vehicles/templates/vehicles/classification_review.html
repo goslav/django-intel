@@ -3,8 +3,8 @@
 {% block content %}
 <h1>Classification review</h1>
 <p class="meta">Peugeot 2008 and 3008 listings with missing or low-confidence commercial classification.</p>
-{% if page.object_list %}<div class="grid">{% for listing in page.object_list %}<article class="card">
-<h2>{{ listing.title|default:listing.make }}</h2><p>{{ listing.year }} | {{ listing.transmission|default:"No source transmission" }}</p>
+{% if page.object_list %}<div class="grid classification-grid">{% for listing in page.object_list %}<article class="card classification-card">
+<h2>{{ listing.make }} {{ listing.model }}</h2><p>{{ listing.year }} | {{ listing.transmission|default:"No source transmission" }}<br><span class="meta">{{ listing.title }}</span></p>
 <p class="meta">Method: {{ listing.get_classification_method_display }} | Confidence: {{ listing.classification_confidence }}{% if listing.classification_notes %}<br>{{ listing.classification_notes }}{% endif %}</p>
 <form method="post">{% csrf_token %}<input type="hidden" name="listing_id" value="{{ listing.pk }}">
 <label>Generation<input name="generation" value="{{ listing.generation }}" placeholder="I or II"></label>

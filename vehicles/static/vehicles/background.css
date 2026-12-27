@@ -1,0 +1,23 @@
+@media screen {
+    body {
+        isolation: isolate;
+        min-height: 100vh;
+    }
+    body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background: var(--photo-wash, linear-gradient(105deg, #f4f9ffda, #ecf4fc80)),
+                    url("transporter.png") 65% center / cover no-repeat;
+    }
+    body:has(.login), body:has(.overview) {
+        --photo-wash: linear-gradient(105deg, #f6faffc9, #edf5ff40);
+    }
+    .overview footer strong { padding: .55rem .85rem; background: #ffffffdf; border-radius: 1rem; }
+    body.login #container, body:not(.login) #content { background: var(--body-bg); }
+    @media (max-width: 650px) {
+        body::before { background-position: 72% center; }
+    }
+}

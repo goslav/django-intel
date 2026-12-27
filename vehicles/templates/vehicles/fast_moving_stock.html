@@ -1,0 +1,8 @@
+{% extends "vehicles/base.html" %}
+{% block title %}Fast-moving stock{% endblock %}
+{% block content %}
+<h1>Fast-moving stock across dealers</h1>
+<p><a href="{% url 'dealers:list' %}">Back to dealers</a></p>
+<p class="meta">Active used-car and mixed-inventory dealers.</p>
+{% include "vehicles/_fast_moving_stock.html" %}
+{% endblock %}

@@ -15,6 +15,7 @@ from django.utils import timezone
 from .forms import ListingClassificationForm, MarketProfileForm, SourceSearchForm
 from .models import Dealer, DealerInventorySnapshot, DealerListingMembership, DealerSnapshotListing, Listing, MarketProfile, SourceSearch, SourceSearchRun, Vehicle
 from .services.source_search_refresh import refresh_source_search
+from .services.fast_moving_stock import fast_moving_stock
 from .services.dealer_comparison import (
     ComparisonFilters, comparison_rows, dealer_drilldown, filter_options,
     model_frequency_rows,
@@ -68,6 +69,7 @@ def home(request):
                 status=Listing.Status.ACTIVE
             ).count(),
             "vehicle_count": Vehicle.objects.count(),
+            "dealer_count": Dealer.objects.filter(is_active=True).count(),
         },
     )
 
@@ -423,6 +425,33 @@ def dealer_list(request):
     return render(request, "vehicles/dealer_list.html", {"dealers": dealers})
 
 
+def _dealer_activity_counts(dealer, additions_since, cutoff, as_of):
+    added = list(dealer.listing_memberships.filter(
+        first_seen_at__gt=additions_since,
+        first_seen_at__lte=as_of,
+    ).select_related("listing"))
+    disappeared = list(dealer.listing_memberships.filter(
+        disappeared_at__gt=cutoff,
+        disappeared_at__lte=as_of,
+    ).select_related("listing"))
+
+    def relisting_key(membership, observed_at):
+        listing = membership.listing
+        return (
+            observed_at,
+            listing.title.strip().casefold(),
+            listing.make.strip().casefold(),
+            listing.model.strip().casefold(),
+            listing.year,
+            listing.mileage,
+        )
+
+    added_keys = Counter(relisting_key(item, item.first_seen_at) for item in added)
+    disappeared_keys = Counter(relisting_key(item, item.disappeared_at) for item in disappeared)
+    relisted = sum((added_keys & disappeared_keys).values())
+    return len(added) - relisted, len(disappeared) - relisted, relisted
+
+
 def dealer_activity(request):
     try:
         period_days = int(request.GET.get("period", 30))
@@ -445,20 +474,16 @@ def dealer_activity(request):
         latest = completed.last()
         monitoring_started_at = first_snapshot.observed_at if first_snapshot else as_of
         additions_since = max(cutoff, monitoring_started_at)
-        additions = dealer.listing_memberships.filter(
-            first_seen_at__gt=additions_since,
-            first_seen_at__lte=as_of,
-        ).count()
-        disappearances = dealer.listing_memberships.filter(
-            disappeared_at__gt=cutoff,
-            disappeared_at__lte=as_of,
-        ).count()
+        additions, disappearances, relisted = _dealer_activity_counts(
+            dealer, additions_since, cutoff, as_of,
+        )
         observed_days = max((timezone.localdate(as_of) - timezone.localdate(additions_since)).days + 1, 1)
         rows.append({
             "dealer": dealer,
             "latest": latest,
             "additions": additions,
             "disappearances": disappearances,
+            "relisted": relisted,
             "total_activity": additions + disappearances,
             "net_change": additions - disappearances,
             "additions_per_week": Decimal(additions * 7) / Decimal(observed_days),
@@ -542,6 +567,10 @@ def dealer_snapshot_detail(request, dealer_id, snapshot_id):
     return render(request, "vehicles/dealer_snapshot_detail.html", {
         "dealer": dealer, "snapshot": snapshot, "page": page,
     })
+
+
+def dealer_fast_moving_stock(request):
+    return render(request, "vehicles/fast_moving_stock.html", {"fast_stock": fast_moving_stock()})
 
 
 def dealer_detail(request, dealer_id):
@@ -835,6 +864,7 @@ def dealer_detail(request, dealer_id):
         "inventory_page": inventory_page, "selected_sort": selected_sort,
         "page_size": page_size, "querystring": query_parameters.urlencode(),
         "recently_disappeared": recently_disappeared,
+        "fast_stock": fast_moving_stock(dealer),
         "recently_added": recently_added, "replenishment": replenishment,
         "visibility": visibility,
         "excluded_count": excluded_count, "description_flagged_count": description_flagged_count,

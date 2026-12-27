@@ -1,3 +1,4 @@
+from django.contrib.auth.models import User
 import csv
 from datetime import date
 from decimal import Decimal
@@ -143,6 +144,9 @@ class ListingImportTests(TestCase):
 
 
 class ExistingVehicleTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user("reader"))
+
     def test_homepage_shows_navigation_and_counts(self):
         Vehicle.objects.create(
             make="Skoda",
@@ -158,7 +162,7 @@ class ExistingVehicleTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Serbian used-car market intelligence")
-        self.assertContains(response, "1 saved")
+        self.assertContains(response, "<b>1</b>Saved vehicles")
         self.assertContains(response, reverse("market:listing_list"))
 
     def test_vehicle_model_profit_and_list_view_still_work(self):
@@ -180,6 +184,9 @@ class ExistingVehicleTests(TestCase):
 
 
 class MarketBrowserTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user("reader"))
+
     def create_listing(
         self,
         external_id,
@@ -468,6 +475,9 @@ class MarketBrowserTests(TestCase):
 
 
 class MarketProfileTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user("reader"))
+
     def profile(self, **changes):
         values = {
             "name": "Peugeot 3008 segment", "source": "example", "make": "Peugeot",
@@ -639,6 +649,9 @@ class MarketProfileTests(TestCase):
 
 
 class VehicleClassificationTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user("reader"))
+
     def listing(self, title, *, model="3008", year=2021, transmission=""):
         observed = parse_datetime("2026-07-01T10:00:00Z")
         return Listing.objects.create(

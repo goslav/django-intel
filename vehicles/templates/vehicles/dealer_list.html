@@ -2,6 +2,7 @@
 {% block title %}Dealer intelligence{% endblock %}
 {% block content %}
 <h1>Dealer intelligence</h1>
+<p><a class="button" href="{% url 'dealers:fast_moving' %}">View fast-moving stock</a></p>
 <p class="meta">Daily inventory, pricing, advertisement age, and disappearance monitoring.</p>
 <p><a class="button" href="{% url 'dealers:activity' %}">View most active dealers</a></p>
 <div class="grid">
@@ -16,6 +17,6 @@
   <p class="meta">Updated {{ dealer.latest_snapshot.observed_at }}</p>
   {% else %}<p>No snapshots yet.</p>{% endif %}
 </article>
-{% empty %}<p>No dealers configured. Add one in Django administration.</p>{% endfor %}
+{% empty %}<p>No dealers configured.{% if user.is_superuser %} Add one in Django administration.{% endif %}</p>{% endfor %}
 </div>
 {% endblock %}

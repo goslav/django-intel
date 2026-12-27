@@ -1,0 +1,16 @@
+{% load dealer_format %}
+<section class="section" id="fast-moving-stock">
+<h2>Fast-moving stock</h2>
+<p class="meta">Ads disappearing within 14 days of first observation, among disappearances in the last 90 days. Disappearance does not confirm a sale. Opening inventory, excluded vehicles and known relistings are omitted. Durations are observed monitoring time; gaps between snapshots can delay disappearance detection.</p>
+<p><strong>{{ fast_stock.fast_count }}</strong> fast disappearances out of {{ fast_stock.sample_count }} eligible disappeared ads. Still-active ads are not included in these duration statistics.</p>
+<h3>Models ranked by median time to disappearance</h3>
+{% if fast_stock.models %}<div class="table-wrap"><table>
+<thead><tr><th>Make / model</th><th>Median observed days</th><th>Disappeared ads</th><th>Within 14 days</th></tr></thead>
+<tbody>{% for row in fast_stock.models %}<tr><td>{{ row.make }} {{ row.model }}</td><td>{{ row.median_days|floatformat:1 }}</td><td>{{ row.count }}{% if row.count < 3 %} <span class="meta">Limited sample</span>{% endif %}</td><td>{{ row.fast_count }}</td></tr>{% endfor %}</tbody>
+</table></div>{% else %}<p>No eligible disappearances yet. More snapshots are needed to measure newly observed ads.</p>{% endif %}
+<h3>Fastest disappearing ads</h3>
+{% if fast_stock.ads %}<p class="meta">Up to 30 fastest ads.</p><div class="table-wrap"><table>
+<thead><tr><th>Vehicle</th><th>Dealer</th><th>Observed days</th><th>First observed</th><th>Disappeared</th></tr></thead>
+<tbody>{% for row in fast_stock.ads %}<tr><td><a href="{% url 'market:listing_detail' row.membership.listing_id %}">{{ row.membership.listing }}</a></td><td><a href="{% url 'dealers:detail' row.membership.dealer_id %}">{{ row.membership.dealer.name }}</a></td><td>{{ row.days|floatformat:1 }}</td><td>{{ row.membership.first_seen_at|date:"Y-m-d" }}</td><td>{{ row.membership.disappeared_at|date:"Y-m-d" }}</td></tr>{% endfor %}</tbody>
+</table></div>{% else %}<p>No eligible ads disappeared within 14 days.</p>{% endif %}
+</section>

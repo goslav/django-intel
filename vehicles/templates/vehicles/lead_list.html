@@ -1,0 +1,145 @@
+{% extends "vehicles/base.html" %}
+{% block title %}{% if reached_out %}Leads Reached out{% else %}Leads{% endif %} | Vehicle Market Intel{% endblock %}
+{% block content %}
+<h1>{% if reached_out %}Leads Reached out{% else %}Leads{% endif %}</h1>
+<p class="meta">{{ total }} dealers in the directory. Open a dealer’s storefront to view their offer.</p>
+<form method="get" class="panel" style="display:flex; gap:.8rem; align-items:end; flex-wrap:wrap; margin-bottom:1rem;">
+    <label style="flex:1; min-width:220px;">Search dealers or cities
+        <input type="search" name="q" value="{{ query }}" placeholder="Dealer name or city">
+    </label>
+    <fieldset style="border:1px solid #dce1e6; border-radius:.35rem;">
+        <legend>Number of ads: select any (none = all)</legend>
+        <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+            {% for bracket in brackets %}<label style="display:flex; align-items:center; gap:.3rem;"><input type="checkbox" name="bracket" value="{{ bracket.key }}" {% if bracket.key in selected_brackets %}checked{% endif %}>{{ bracket.label }} ({{ bracket.count }})</label>{% endfor %}
+        </div>
+    </fieldset>
+    <label>Sort by
+        <select name="sort">{% for key, label in sort_options %}<option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+    <input type="hidden" name="seed" value="{{ seed }}">
+    <button type="submit">Apply</button>
+    <button type="submit" name="reshuffle" value="1">Shuffle again</button>
+    <a href="{{ list_url }}" class="button">Clear</a>
+</form>
+<a class="button" href="?{{ filter_query }}&amp;download=csv">Download CSV (all matching leads)</a>
+<p>{{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }}{% if page_obj.paginator.count %} · Showing {{ page_obj.start_index }}–{{ page_obj.end_index }}{% endif %}</p>
+<div class="table-wrap panel">
+    <table>
+        <thead><tr><th scope="col">Dealer</th><th scope="col">City</th><th scope="col">Storefront</th><th scope="col">Ads</th><th scope="col">Tracking</th><th scope="col">Action</th><th scope="col">Reached out on</th><th scope="col">Outreach</th></tr></thead>
+        <tbody>
+            {% for lead in page_obj %}
+            <tr>
+                <td><a href="{{ lead.storefront_url }}" target="_blank" rel="noopener noreferrer">{{ lead.name }}</a></td>
+                <td>{{ lead.city }}</td>
+                <td><a href="{{ lead.storefront_url }}" target="_blank" rel="noopener noreferrer">{{ lead.external_id }} ↗</a></td>
+                <td>
+                    {% if lead.ad_count != None %}
+                    <strong>{{ lead.ad_count }}</strong><br>
+                    <small class="meta">{{ lead.ad_count_source }} · {{ lead.ad_count_date|date:"d M Y" }}</small>
+                    {% elif lead.ad_count_error %}<span class="meta">Unavailable</span>
+                    {% else %}<span class="meta">Not checked</span>{% endif %}
+                </td>
+                <td>{% if lead.dealer.is_active %}<span class="status active">Tracking</span>{% else %}<span class="status">Not tracking</span>{% endif %}</td>
+                <td>
+                    {% if lead.dealer.is_active %}
+                    <a href="{% url 'dealers:detail' lead.dealer.pk %}">View dealer snapshots</a>
+                    {% else %}
+                    <form method="post" action="{% url 'track_lead' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="reached_out" value="{% if reached_out %}1{% else %}0{% endif %}">
+                        <input type="hidden" name="external_id" value="{{ lead.external_id }}">
+                        {% for bracket in selected_brackets %}<input type="hidden" name="bracket" value="{{ bracket }}">{% endfor %}
+                        <input type="hidden" name="sort" value="{{ sort }}">
+                        <input type="hidden" name="seed" value="{{ seed }}">
+                        <input type="hidden" name="q" value="{{ query }}">
+                        <input type="hidden" name="page" value="{{ page_obj.number }}">
+                        <button type="submit">Add to dealers</button>
+                    </form>
+                    {% endif %}
+                </td>
+                <td class="contacted-date">{{ lead.outreach.contacted_on|date:"d M Y"|default:"?" }}</td>
+                <td>
+                    <form method="post" action="{% url 'update_outreach' %}" class="outreach-form" style="display:grid; gap:.5rem; min-width:190px;">
+                        {% csrf_token %}
+                        <input type="hidden" name="reached_out" value="{% if reached_out %}1{% else %}0{% endif %}">
+                        <input type="hidden" name="external_id" value="{{ lead.external_id }}">
+                        {% for bracket in selected_brackets %}<input type="hidden" name="bracket" value="{{ bracket }}">{% endfor %}
+                        <input type="hidden" name="sort" value="{{ sort }}">
+                        <input type="hidden" name="seed" value="{{ seed }}">
+                        <input type="hidden" name="q" value="{{ query }}">
+                        <input type="hidden" name="page" value="{{ page_obj.number }}">
+                        <label>Status
+                            <select name="status">
+                                <option value="pending" {% if not lead.outreach or lead.outreach.status == 'pending' %}selected{% endif %}>Yet to reach out</option>
+                                <option value="contacted" {% if lead.outreach.status == 'contacted' %}selected{% endif %}>Reached out</option>
+                                <option value="disqualified" {% if lead.outreach.status == 'disqualified' %}selected{% endif %}>Disqualified</option>
+                            </select>
+                        </label>
+                        <label>Reached out on
+                            <input type="date" name="contacted_on" value="{{ lead.outreach.contacted_on|date:'Y-m-d' }}">
+                        </label>
+                        <label>Notes
+                            <textarea name="notes" rows="4" placeholder="Conversation details, follow-up plans, or other notes">{{ lead.outreach.notes|default:"" }}</textarea>
+                        </label>
+                        <button type="submit">Save outreach and notes</button>
+                        <small class="save-feedback" role="status" aria-live="polite"></small>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}<tr><td colspan="8">No dealers match your search.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if page_obj.has_other_pages %}
+<div class="pagination" aria-label="Lead pages">
+    {% if page_obj.has_previous %}
+    <a href="?{{ filter_query }}&amp;page=1">First</a>
+    <a href="?{{ filter_query }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>
+    {% endif %}
+    <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+    <a href="?{{ filter_query }}&amp;page={{ page_obj.next_page_number }}">Next</a>
+    <a href="?{{ filter_query }}&amp;page={{ page_obj.paginator.num_pages }}">Last</a>
+    {% endif %}
+</div>
+{% endif %}
+<script>
+    document.querySelectorAll('.outreach-form').forEach(form => {
+        const status = form.elements.status;
+        const date = form.elements.contacted_on;
+        const update = () => {
+            date.disabled = status.value !== 'contacted';
+            date.required = status.value === 'contacted';
+        };
+        status.addEventListener('change', update);
+        update();
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = form.querySelector('button[type="submit"]');
+            const feedback = form.querySelector('.save-feedback');
+            if (button.disabled) return;
+            const body = new FormData(form);
+            button.disabled = true;
+            feedback.textContent = 'Saving...';
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body,
+                    headers: {'X-Requested-With': 'XMLHttpRequest'},
+                    credentials: 'same-origin',
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || 'Could not save. Please try again.');
+                form.closest('tr').querySelector('.contacted-date').textContent = result.contacted_on_display;
+                feedback.textContent = result.message;
+            } catch (error) {
+                feedback.textContent = error instanceof SyntaxError
+                    ? 'Could not save. Please try again.'
+                    : error.message;
+            } finally {
+                button.disabled = false;
+            }
+        });
+    });
+</script>
+{% endblock %}

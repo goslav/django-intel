@@ -1,0 +1,8 @@
+{% extends "vehicles/login.html" %}
+{% block title %}Create account | Vehicle Market Intel{% endblock %}
+{% block heading %}Create account{% endblock %}
+{% block fields %}
+    {{ form.as_p }}
+    <button type="submit">Create account</button>
+    <p>Already registered? <a href="{% url 'login' %}">Sign in</a></p>
+{% endblock %}
