@@ -378,6 +378,13 @@ class SourceSearchMembership(models.Model):
         constraints = (models.UniqueConstraint(fields=("source_search", "listing"), name="unique_source_search_listing_membership"),)
 
 
+class DirectoryLead(models.Model):
+    external_id = models.CharField(max_length=255, primary_key=True)
+    name = models.TextField()
+    city = models.TextField()
+    storefront_url = models.URLField(max_length=1024)
+
+
 class LeadAdCount(models.Model):
     external_id = models.CharField(max_length=255, unique=True)
     count = models.PositiveIntegerField(null=True, blank=True)

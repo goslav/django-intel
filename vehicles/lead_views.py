@@ -14,7 +14,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from .models import Dealer, LeadOutreach, LeadAdCount, DealerInventorySnapshot
+from .models import DirectoryLead, Dealer, LeadOutreach, LeadAdCount, DealerInventorySnapshot
 from .services.dealer_intelligence import DealerAPIError, refresh_dealer
 
 
@@ -61,6 +61,8 @@ def _search_text(value):
 
 def _load_leads():
     source = settings.BASE_DIR / "exports" / "dealer_directory" / "dealers.csv"
+    if settings.ON_RENDER or not source.exists():
+        return list(DirectoryLead.objects.values("name", "city", "external_id", "storefront_url"))
     with source.open(encoding="utf-8-sig", newline="") as stream:
         return list(csv.DictReader(stream))
 

@@ -2,7 +2,15 @@
 
 A server-rendered Django application for Serbian used-car market intelligence. It helps dealers import marketplace listings, preserve historical asking-price observations, browse active advertisements, and compare similar vehicles.
 
-The project is intentionally a Django modular monolith. It currently uses SQLite and plain Django templates without a JavaScript framework or background-job infrastructure.
+The project uses Django templates and supports PostgreSQL and SQLite.
+
+## Local database
+
+On the migrated Windows workstation, run `run_local.cmd` to start PostgreSQL and Django after a reboot. The daily snapshot launcher also checks that PostgreSQL is running. For other management commands, run `.\start_local_postgres.cmd` first if needed.
+
+The native PostgreSQL cluster listens on 127.0.0.1 port 55432. The database and application role are both named `vehicleintel`. The local installation, passwords, activation marker (`postgresql.enabled`), and initial backups are under `%LOCALAPPDATA%\VehicleIntel`. Keep this directory private. The migration backups are one-time copies. Use pg_dump for subsequent backups.
+
+Without the local marker, fresh checkouts default to SQLite. To connect to a separate PostgreSQL installation, set `VEHICLE_DB=postgresql`, `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD` before running Django. Setting `VEHICLE_DB=sqlite` explicitly selects the old SQLite file. It does not receive new PostgreSQL writes.
 
 ## Current features
 
@@ -238,3 +246,9 @@ vehicles/
 - No confirmed sale-price data
 - No API or separate frontend
 - Development configuration uses SQLite and is not production hardened
+
+## Render
+
+The Blueprint in `render.yaml` targets the `agent/market-intelligence-dashboard` branch. It defines a paid web service, PostgreSQL 18 and a daily 06:00 UTC snapshot job in Frankfurt. Review costs before approving it. Django uses Render's external hostname, a generated secret and the internal database URL. The web service applies migrations before release.
+
+The Blueprint creates an empty database. Import existing data separately over a private connection or temporarily allow only the migration computer's IP. The local lead directory must be in the DirectoryLead table before transfer. Never publish the CSV, credentials or database dump. Verify the login page, protected pages, listing counts and invitations after import. The local and hosted databases do not synchronize.
