@@ -26,6 +26,12 @@ else:
 ALLOWED_HOSTS = []
 if ON_RENDER:
     ALLOWED_HOSTS = [os.environ.get("RENDER_EXTERNAL_HOSTNAME", "localhost")]
+    for hostname in os.environ.get("CUSTOM_DOMAINS", "").split(","):
+        hostname = hostname.strip().lower()
+        if hostname:
+            if hostname.startswith(".") or "*" in hostname or "://" in hostname:
+                raise ValueError("CUSTOM_DOMAINS requires exact hostnames")
+            ALLOWED_HOSTS.append(hostname)
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
